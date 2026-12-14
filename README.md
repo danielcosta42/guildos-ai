@@ -81,7 +81,7 @@ or copy `codex/config.toml` into `~/.codex/config.toml`.
 
 ## A public mirror
 
-Claude Code marketplaces and Gemini CLI extensions install straight from a GitHub repository whose root holds `.claude-plugin/marketplace.json` and `gemini-extension.json`. That is this folder's layout, so once a public repository exists (for example `danielcosta42/guildos-ai`), mirror this folder to its root:
+Claude Code marketplaces and Gemini CLI extensions install straight from a GitHub repository whose root holds `.claude-plugin/marketplace.json` and `gemini-extension.json`. That is this folder's layout, and the public repository `danielcosta42/guildos-ai` mirrors it at its root (it is live). To publish an update, mirror this folder to its root:
 
 ```sh
 git clone https://github.com/danielcosta42/guildos-ai.git /tmp/guildos-ai
@@ -89,7 +89,7 @@ rsync -a --delete --exclude .git ai/ /tmp/guildos-ai/
 cd /tmp/guildos-ai && git add -A && git commit -m "Update the GuildOS AI pack" && git push
 ```
 
-Then anyone can install with:
+Anyone can install with one command (also shown on `/connect-ai`):
 
 ```sh
 # Claude Code
