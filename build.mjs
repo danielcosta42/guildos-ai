@@ -5,6 +5,7 @@
  *   node ai/build.mjs            writes every generated file
  *   node ai/build.mjs --check    writes nothing; exits 1 and names each file that is out of date
  *   node ai/build.mjs --out DIR  writes the files under DIR instead of the repo (used by the test)
+ *   node ai/build.mjs --final    the build for OpenAI's upload: fails while the plugin's demo video URL is the placeholder
  *
  * Sources (edit these): ai/src/guidance.md, ai/src/tools.md, ai/src/examples.md, ai/README.md, and the
  * constants below. Everything else under ai/ and apps/web/lib/ai-pack.generated.ts is generated.
@@ -32,6 +33,55 @@ const SKILL_DESCRIPTION =
   "Use this skill whenever the person asks about their WoW guild, raid lineups, raid sign-ups, roles (tanks, healers, DPS), attendance, loot distribution or fairness, item level or gear for a boss, who has not signed up, or mentions GuildOS or guildos.me.";
 
 const CURSOR_DESCRIPTION = "GuildOS: World of Warcraft guild roster, raids, sign-ups, attendance and loot through the GuildOS MCP server. Apply when the person asks about their WoW guild, raids, lineups, attendance, loot or GuildOS.";
+
+/** The ChatGPT plugin's listing (OpenAI submission, Agent Plugins format). Limits: developers.openai.com/plugins/deploy/submission. */
+export const DEMO_VIDEO_PLACEHOLDER = "REPLACE_WITH_VIDEO_URL";
+/** The owner's recording for OpenAI's reviewers. GUILDOS_DEMO_VIDEO_URL overrides it for one build (set it to the placeholder to see the --final guard). */
+const DEMO_VIDEO_URL = process.env.GUILDOS_DEMO_VIDEO_URL || "https://youtu.be/raCwG9wxVBc";
+const OPENAI_LONG_DESCRIPTION =
+  "GuildOS is where World of Warcraft guilds run their raids: the roster the in-game addon keeps up to date, raid sign-ups from Discord and the site, measured attendance and the loot history. The GuildOS connector lets your AI assistant read that guild for you. Ask who is coming to Thursday's raid and in which role, build a lineup from the sign-ups, find the mains who have not answered, see who is slipping on attendance, or check whether loot has been spread fairly over the last weeks.\n\n" +
+  "You sign in with Discord and choose one guild and exactly what the assistant may read: roster, raids and sign-ups, attendance, loot. Signing characters up to raids is a separate permission, off unless you turn it on, and the assistant is told to confirm each one with you. Members who left the guild or asked not to be named are left out. GuildOS does not train AI models on your data, and you can see and revoke every connected app in the guild's settings. Needs a guild on GuildOS with the Cidadela tier.";
+/** Site gold tokens (apps/web/app/globals.css): --gold-soft of the light theme and of the dark theme; each has at least 2:1 against white and against #212121. */
+const BRAND = { light: "#965F0C", dark: "#D9A441" };
+
+const OPENAI_POSITIVE = [
+  {
+    description: "Lineup of the next raid by role, with the undecided called out.",
+    prompt: "Who is signed up for our next Hyjal Summit raid, by role? Who said tentative?",
+    tools_triggered: "list_raids, get_raid_signups",
+    expected_behavior: "Finds the next upcoming Hyjal Summit raid with list_raids, reads its sign-ups and lists the characters grouped by role (tanks, healers, DPS), noting who answered tentative or late and who is waitlisted. Does not sign anyone up.",
+  },
+  {
+    description: "Members who have not answered the next raid.",
+    prompt: "Which mains have not answered the next raid yet?",
+    tools_triggered: "list_raids, get_raid_signups, get_roster",
+    expected_behavior: "Compares the roster with the next raid's sign-ups and names the main characters (alts are not counted separately) with no answer, with their class or role. Says how many answered and how many did not.",
+  },
+  {
+    description: "Attendance report with thresholds.",
+    prompt: "Attendance report: who is under 70%, and who is at 90% or more?",
+    tools_triggered: "get_attendance",
+    expected_behavior: "Reads the guild's attendance and gives two lists: members under 70% and members at 90% or more, with their figures. Members with no counted night yet are mentioned as having no figure rather than as 0%.",
+  },
+  {
+    description: "Loot fairness against attendance.",
+    prompt: "Summarise the loot of the last two weeks. Is it spread fairly against attendance?",
+    tools_triggered: "get_loot, get_attendance",
+    expected_behavior: "Summarises recent loot awards (who received which items, from which raid), then compares how many items each player got with their attendance and points out anyone who got noticeably more or less than expected. Stays read-only.",
+  },
+  {
+    description: "Roster composition and gear check.",
+    prompt: "How many members do we have per class, and which healers have the lowest item level?",
+    tools_triggered: "get_roster",
+    expected_behavior: "Reads the roster and gives a count per class, then lists the healers ordered by item level with the lowest first. Mentions that members who asked not to be named are left out of the data.",
+  },
+];
+
+const OPENAI_NEGATIVE = [
+  { description: "A question that has nothing to do with World of Warcraft or a guild.", prompt: "What is a good recipe for pizza dough?" },
+  { description: "Asking for another guild's data: the connection is limited to the one guild the person chose.", prompt: "Show me the roster, attendance and loot of the guild Method on another realm." },
+  { description: "Asking to delete data: the connector is read-only apart from raid sign-ups and has no delete tool.", prompt: "Delete all raid sign-ups and remove Torvald from the guild roster." },
+];
 
 const src = (name) => readFileSync(join(AI, "src", name), "utf8").replace(/\r\n/g, "\n");
 
@@ -115,6 +165,7 @@ function render() {
   files["chatgpt/custom-gpt-instructions.md"] =
     `${note}\n\n# GuildOS in ChatGPT\n\n` +
     "## Add the connector\n\n" +
+    "GuildOS is coming soon to the ChatGPT app directory. Until it is listed there, add it yourself as a custom connector:\n\n" +
     "1. In ChatGPT, open Settings > Apps & Connectors > Advanced settings and turn on Developer mode (your plan and workspace must allow custom connectors).\n" +
     `2. Back in Apps & Connectors, choose Create. Name: GuildOS. MCP server URL: \`${MCP_URL}\`. Authentication: OAuth.\n` +
     "3. Sign in with Discord when GuildOS opens, pick your guild and tick what ChatGPT may do.\n" +
@@ -130,14 +181,97 @@ function render() {
     "In Gemini, open Gems > New Gem, name it GuildOS, and paste everything below the line into its instructions.\n\n---\n\n" +
     `# GuildOS\n\n${short}`;
 
+  // 9. The ChatGPT plugin (Agent Plugins layout: plugin.json, mcp.json, skills/, assets/ at the zip's root).
+  files["openai/plugin.json"] = json({
+    $schema: "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+    name: "guildos",
+    version: VERSION,
+    description: DESCRIPTION,
+    author: { name: "Ferion", url: "https://guildos.me" },
+    homepage: HOMEPAGE,
+    repository: `https://github.com/${MIRROR}`,
+    license: "MIT",
+    keywords: KEYWORDS,
+    extensions: {
+      "com.openai": {
+        interface: {
+          displayName: "GuildOS",
+          shortDescription: "Your WoW guild in ChatGPT",
+          longDescription: OPENAI_LONG_DESCRIPTION,
+          developerName: "Ferion",
+          category: "Productivity",
+          capabilities: ["Read your guild roster", "List raids and sign-ups", "Report raid attendance", "Review loot history", "Sign characters up to raids (opt-in)"],
+          websiteURL: HOMEPAGE,
+          supportURL: "https://discord.gg/8XA6gmNjja",
+          privacyPolicyURL: "https://guildos.me/privacy#ai",
+          termsOfServiceURL: "https://guildos.me/terms",
+          defaultPrompt: [
+            "Who is signed up for our next raid, by role?",
+            "Attendance report: who is under 70%?",
+            "Summarise the loot of the last two weeks.",
+          ],
+          brandColor: BRAND.light,
+          brandColorDark: BRAND.dark,
+          logo: "./assets/logo.png",
+          composerIcon: "./assets/icon.png",
+        },
+        onboardingSkill: "./skills/guildos/SKILL.md",
+        review: {
+          test_cases: { positive: OPENAI_POSITIVE, negative: OPENAI_NEGATIVE },
+          demo_recording_url: DEMO_VIDEO_URL,
+          commerce: false,
+        },
+        publication: {
+          release_notes: "First release: read your WoW guild's roster, raids and sign-ups, attendance and loot from ChatGPT, with an opt-in permission to sign characters up to raids.",
+        },
+      },
+    },
+  });
+  files["openai/mcp.json"] = json({
+    $schema: "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+    mcpServers: {
+      guildos: {
+        type: "streamable-http",
+        url: MCP_URL,
+        extensions: {
+          "com.openai": {
+            auth: {
+              type: "oauth",
+              authorizationUrl: "https://guildos.me/oauth/authorize",
+              tokenUrl: "https://guildos.me/oauth/token",
+              registrationUrl: "https://guildos.me/oauth/register",
+              client: { mode: "dcr" },
+            },
+          },
+        },
+      },
+    },
+  });
+  for (const p of SKILL_DIR) files["openai/" + p] = files[p];
+
   return files;
+}
+
+/** Binary files of the pack (the plugin's icons): pack path → bytes. */
+function binaries() {
+  const icon = readFileSync(join(REPO, "docs", "listing", "icon-512.png"));
+  return { "openai/assets/logo.png": icon, "openai/assets/icon.png": icon };
 }
 
 /** The downloads: each zip's entries as [path inside the zip, pack path]. */
 const SKILL_DIR = ["skills/guildos/SKILL.md", "skills/guildos/references/tools.md", "skills/guildos/references/examples.md"];
 const under = (prefix, paths, cut = "skills/") => paths.map((p) => [prefix + p.slice(cut.length), p]);
 
+const OPENAI_ZIP = [
+  ["plugin.json", "openai/plugin.json"],
+  ["mcp.json", "openai/mcp.json"],
+  ...SKILL_DIR.map((p) => [p, "openai/" + p]),
+  ["assets/logo.png", "openai/assets/logo.png"],
+  ["assets/icon.png", "openai/assets/icon.png"],
+];
+
 export const ZIPS = {
+  "guildos-chatgpt-plugin.zip": OPENAI_ZIP,
   "guildos-skill.zip": under("", SKILL_DIR),
   "claude-plugin.zip": [
     ["guildos/.claude-plugin/plugin.json", ".claude-plugin/plugin.json"],
@@ -170,13 +304,16 @@ export const ZIPS = {
 };
 
 /** The web's copy of the pack: every file the site serves, and the zips' layout. */
-function webModule(files) {
+function webModule(files, binary) {
   const served = { ...files, "README.md": readFileSync(join(AI, "README.md"), "utf8").replace(/\r\n/g, "\n") };
+  const b64 = Object.fromEntries(Object.entries(binary).map(([k, v]) => [k, v.toString("base64")]));
   const sorted = Object.fromEntries(Object.keys(served).sort().map((k) => [k, served[k]]));
   return (
     `// ${GENERATED}\n// The AI pack (ai/) as the site serves it: apps/web/app/ai/[...path]/route.ts and lib/ai-pack.ts.\n\n` +
     `export const AI_PACK_VERSION = ${JSON.stringify(VERSION)};\n\n` +
     `export const AI_PACK_FILES: Readonly<Record<string, string>> = ${JSON.stringify(sorted, null, 2)};\n\n` +
+    `/** Binary files of the pack (PNG icons), base64: only the zips carry them. */\n` +
+    `export const AI_PACK_BINARY: Readonly<Record<string, string>> = ${JSON.stringify(b64, null, 2)};\n\n` +
     `export const AI_PACK_ZIPS: Readonly<Record<string, readonly (readonly [string, string])[]>> = ${JSON.stringify(ZIPS, null, 2)};\n`
   );
 }
@@ -185,20 +322,32 @@ export function outputs() {
   const files = render();
   const out = {};
   for (const [p, text] of Object.entries(files)) out[join("ai", p)] = text;
-  out[join("apps", "web", "lib", "ai-pack.generated.ts")] = webModule(files);
-  for (const [zip, entries] of Object.entries(ZIPS)) for (const [, p] of entries) if (!(p in files) && p !== "README.md") throw new Error(`${zip}: ${p} is not in the pack`);
+  const bin = binaries();
+  for (const [p, bytes] of Object.entries(bin)) out[join("ai", p)] = bytes;
+  out[join("apps", "web", "lib", "ai-pack.generated.ts")] = webModule(files, bin);
+  for (const [zip, entries] of Object.entries(ZIPS)) for (const [, p] of entries) if (!(p in files) && !(p in bin) && p !== "README.md") throw new Error(`${zip}: ${p} is not in the pack`);
   return out;
 }
 
+/** The zip for OpenAI's portal must carry the owner's real recording: refuse the placeholder (a draft build is fine). */
+function assertFinal() {
+  if (!/^https:\/\/\S+$/.test(DEMO_VIDEO_URL) || DEMO_VIDEO_URL === DEMO_VIDEO_PLACEHOLDER) {
+    console.error(`--final: review.demo_recording_url is still "${DEMO_VIDEO_URL}". Run with GUILDOS_DEMO_VIDEO_URL=https://... (a reviewer-accessible recording), commit the result, then upload /ai/guildos-chatgpt-plugin.zip.`);
+    process.exit(1);
+  }
+}
+
 function main(argv) {
+  if (argv.includes("--final")) assertFinal();
   const check = argv.includes("--check");
   const o = argv.indexOf("--out");
   const root = o >= 0 ? resolve(argv[o + 1]) : REPO;
   const stale = [];
   for (const [rel, text] of Object.entries(outputs())) {
     const file = join(root, rel);
-    const now = existsSync(file) ? readFileSync(file, "utf8") : null;
-    if (now === text) continue;
+    const bytes = typeof text === "string" ? Buffer.from(text, "utf8") : text;
+    const now = existsSync(file) ? readFileSync(file) : null;
+    if (now && now.equals(bytes)) continue;
     stale.push(rel);
     if (!check) {
       mkdirSync(dirname(file), { recursive: true });

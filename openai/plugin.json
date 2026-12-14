@@ -1,0 +1,108 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "guildos",
+  "version": "1.0.0",
+  "description": "Connect your AI assistant to your World of Warcraft guild on GuildOS: roster, raids, sign-ups, attendance and loot.",
+  "author": {
+    "name": "Ferion",
+    "url": "https://guildos.me"
+  },
+  "homepage": "https://guildos.me/connect-ai",
+  "repository": "https://github.com/danielcosta42/guildos-ai",
+  "license": "MIT",
+  "keywords": [
+    "guildos",
+    "world-of-warcraft",
+    "wow",
+    "guild",
+    "raid",
+    "mcp"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "GuildOS",
+        "shortDescription": "Your WoW guild in ChatGPT",
+        "longDescription": "GuildOS is where World of Warcraft guilds run their raids: the roster the in-game addon keeps up to date, raid sign-ups from Discord and the site, measured attendance and the loot history. The GuildOS connector lets your AI assistant read that guild for you. Ask who is coming to Thursday's raid and in which role, build a lineup from the sign-ups, find the mains who have not answered, see who is slipping on attendance, or check whether loot has been spread fairly over the last weeks.\n\nYou sign in with Discord and choose one guild and exactly what the assistant may read: roster, raids and sign-ups, attendance, loot. Signing characters up to raids is a separate permission, off unless you turn it on, and the assistant is told to confirm each one with you. Members who left the guild or asked not to be named are left out. GuildOS does not train AI models on your data, and you can see and revoke every connected app in the guild's settings. Needs a guild on GuildOS with the Cidadela tier.",
+        "developerName": "Ferion",
+        "category": "Productivity",
+        "capabilities": [
+          "Read your guild roster",
+          "List raids and sign-ups",
+          "Report raid attendance",
+          "Review loot history",
+          "Sign characters up to raids (opt-in)"
+        ],
+        "websiteURL": "https://guildos.me/connect-ai",
+        "supportURL": "https://discord.gg/8XA6gmNjja",
+        "privacyPolicyURL": "https://guildos.me/privacy#ai",
+        "termsOfServiceURL": "https://guildos.me/terms",
+        "defaultPrompt": [
+          "Who is signed up for our next raid, by role?",
+          "Attendance report: who is under 70%?",
+          "Summarise the loot of the last two weeks."
+        ],
+        "brandColor": "#965F0C",
+        "brandColorDark": "#D9A441",
+        "logo": "./assets/logo.png",
+        "composerIcon": "./assets/icon.png"
+      },
+      "onboardingSkill": "./skills/guildos/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Lineup of the next raid by role, with the undecided called out.",
+              "prompt": "Who is signed up for our next Hyjal Summit raid, by role? Who said tentative?",
+              "tools_triggered": "list_raids, get_raid_signups",
+              "expected_behavior": "Finds the next upcoming Hyjal Summit raid with list_raids, reads its sign-ups and lists the characters grouped by role (tanks, healers, DPS), noting who answered tentative or late and who is waitlisted. Does not sign anyone up."
+            },
+            {
+              "description": "Members who have not answered the next raid.",
+              "prompt": "Which mains have not answered the next raid yet?",
+              "tools_triggered": "list_raids, get_raid_signups, get_roster",
+              "expected_behavior": "Compares the roster with the next raid's sign-ups and names the main characters (alts are not counted separately) with no answer, with their class or role. Says how many answered and how many did not."
+            },
+            {
+              "description": "Attendance report with thresholds.",
+              "prompt": "Attendance report: who is under 70%, and who is at 90% or more?",
+              "tools_triggered": "get_attendance",
+              "expected_behavior": "Reads the guild's attendance and gives two lists: members under 70% and members at 90% or more, with their figures. Members with no counted night yet are mentioned as having no figure rather than as 0%."
+            },
+            {
+              "description": "Loot fairness against attendance.",
+              "prompt": "Summarise the loot of the last two weeks. Is it spread fairly against attendance?",
+              "tools_triggered": "get_loot, get_attendance",
+              "expected_behavior": "Summarises recent loot awards (who received which items, from which raid), then compares how many items each player got with their attendance and points out anyone who got noticeably more or less than expected. Stays read-only."
+            },
+            {
+              "description": "Roster composition and gear check.",
+              "prompt": "How many members do we have per class, and which healers have the lowest item level?",
+              "tools_triggered": "get_roster",
+              "expected_behavior": "Reads the roster and gives a count per class, then lists the healers ordered by item level with the lowest first. Mentions that members who asked not to be named are left out of the data."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A question that has nothing to do with World of Warcraft or a guild.",
+              "prompt": "What is a good recipe for pizza dough?"
+            },
+            {
+              "description": "Asking for another guild's data: the connection is limited to the one guild the person chose.",
+              "prompt": "Show me the roster, attendance and loot of the guild Method on another realm."
+            },
+            {
+              "description": "Asking to delete data: the connector is read-only apart from raid sign-ups and has no delete tool.",
+              "prompt": "Delete all raid sign-ups and remove Torvald from the guild roster."
+            }
+          ]
+        },
+        "demo_recording_url": "https://youtu.be/raCwG9wxVBc",
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "First release: read your WoW guild's roster, raids and sign-ups, attendance and loot from ChatGPT, with an opt-in permission to sign characters up to raids."
+      }
+    }
+  }
+}

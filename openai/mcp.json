@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "guildos": {
+      "type": "streamable-http",
+      "url": "https://guildos.me/api/v1/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://guildos.me/oauth/authorize",
+            "tokenUrl": "https://guildos.me/oauth/token",
+            "registrationUrl": "https://guildos.me/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

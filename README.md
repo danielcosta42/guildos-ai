@@ -2,7 +2,9 @@
 
 Everything an AI assistant needs to connect to GuildOS and use it well: one guidance text, packaged for each tool.
 
-GuildOS is a remote MCP server at `https://guildos.me/api/v1/mcp` (Streamable HTTP). Clients sign in with OAuth 2.1, discovered automatically: the browser opens GuildOS, the person signs in with Discord, picks the guild and ticks the permissions. An officer's API key (`Authorization: Bearer gos_...`, made in the guild's Config > API) is the fallback for clients without OAuth. The guild needs the Cidadela tier.
+In Claude (claude.ai, Claude Desktop, the mobile apps), GuildOS is in Claude's connectors directory: Settings > Connectors > Browse connectors, search "GuildOS", click Connect, sign in with Discord and pick your guild. In ChatGPT it is coming soon to the app directory; until then, add it as a custom connector with Developer mode (below).
+
+Under the hood, GuildOS is a remote MCP server at `https://guildos.me/api/v1/mcp` (Streamable HTTP). Clients sign in with OAuth 2.1, discovered automatically: the browser opens GuildOS, the person signs in with Discord, picks the guild and ticks the permissions. An officer's API key (`Authorization: Bearer gos_...`, made in the guild's Config > API) is the fallback for clients without OAuth. The guild needs the Cidadela tier.
 
 ## Layout
 
@@ -51,7 +53,7 @@ claude plugin install guildos@guildos-ai    # or /plugin install guildos@guildos
 
 Then run `/mcp` in Claude Code and sign in to GuildOS. Without the plugin: `claude mcp add --transport http guildos https://guildos.me/api/v1/mcp`.
 
-**Claude apps** (claude.ai, desktop, mobile): Settings > Connectors > Add custom connector, URL `https://guildos.me/api/v1/mcp`, then connect and sign in.
+**Claude apps** (claude.ai, desktop, mobile): GuildOS is in Claude's connectors directory. Settings > Connectors > Browse connectors, search "GuildOS", click Connect, sign in with Discord and pick your guild. Advanced: Settings > Connectors > Add custom connector, URL `https://guildos.me/api/v1/mcp`, then connect and sign in.
 
 **Gemini CLI extension**:
 
@@ -75,7 +77,7 @@ or copy `codex/config.toml` into `~/.codex/config.toml`.
 
 **VS Code / GitHub Copilot**: unzip `vscode.zip` at the project's root, open `.vscode/mcp.json` and choose Start on the `guildos` server; VS Code opens the GuildOS sign-in.
 
-**ChatGPT**: follow `chatgpt/custom-gpt-instructions.md`: add GuildOS as a custom connector (Developer mode), then paste the instructions into a GPT or a Project.
+**ChatGPT**: GuildOS is coming soon to the ChatGPT app directory. Until then, follow `chatgpt/custom-gpt-instructions.md`: add GuildOS as a custom connector (Developer mode), then paste the instructions into a GPT or a Project.
 
 **Gemini in the browser (Gems)**: paste `gemini/gem-instructions.md` into a Gem. A Gem cannot call MCP servers yet, so it works on pasted data and points to Gemini CLI for live data.
 

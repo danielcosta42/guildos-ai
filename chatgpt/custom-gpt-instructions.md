@@ -4,6 +4,8 @@
 
 ## Add the connector
 
+GuildOS is coming soon to the ChatGPT app directory. Until it is listed there, add it yourself as a custom connector:
+
 1. In ChatGPT, open Settings > Apps & Connectors > Advanced settings and turn on Developer mode (your plan and workspace must allow custom connectors).
 2. Back in Apps & Connectors, choose Create. Name: GuildOS. MCP server URL: `https://guildos.me/api/v1/mcp`. Authentication: OAuth.
 3. Sign in with Discord when GuildOS opens, pick your guild and tick what ChatGPT may do.
@@ -21,7 +23,9 @@ GuildOS (https://guildos.me) is the companion site of a World of Warcraft guild:
 
 ## Connect
 
-GuildOS is a remote MCP server:
+In Claude (claude.ai, Claude Desktop, the mobile apps), GuildOS is in Claude's connectors directory: Settings > Connectors > Browse connectors, search "GuildOS", click Connect, sign in with Discord and pick the guild. No URL to paste. In ChatGPT, GuildOS is coming soon to the app directory; until then it is added as a custom connector with Developer mode (https://guildos.me/connect-ai#chatgpt).
+
+Every other client (Claude Code, Cursor, VS Code, Gemini CLI, Codex, ...) adds GuildOS as a remote MCP server:
 
 - URL: `https://guildos.me/api/v1/mcp`
 - Transport: Streamable HTTP (plain JSON answers, no session to keep)
@@ -29,7 +33,7 @@ GuildOS is a remote MCP server:
 - Fallback: an API key made by an officer in the guild's settings (Config > API), sent as `Authorization: Bearer gos_...`. Never ask the person to paste a key into the chat; it belongs in the client's MCP settings.
 - The guild needs the **Cidadela** tier. One connection reads one guild; to read another guild, connect again and pick it.
 
-If the GuildOS tools (`get_roster`, `list_raids`, ...) are not available in this conversation, do not guess or invent guild data. Tell the person how to add the server in their tool (the URL above, sign in when the browser opens), or point them to https://guildos.me/connect-ai, then continue once the tools appear.
+If the GuildOS tools (`get_roster`, `list_raids`, ...) are not available in this conversation, do not guess or invent guild data. Tell the person how to add GuildOS in their tool (in Claude, from the connectors directory; elsewhere, the URL above, then sign in when the browser opens), or point them to https://guildos.me/connect-ai, then continue once the tools appear.
 
 ## Tools
 
