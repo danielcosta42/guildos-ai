@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "guildos": {
+      "type": "http",
+      "url": "https://guildos.me/api/v1/mcp"
+    }
+  }
+}

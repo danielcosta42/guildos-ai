@@ -1,0 +1,11 @@
+{
+  "name": "guildos",
+  "version": "1.0.0",
+  "description": "Connect your AI assistant to your World of Warcraft guild on GuildOS: roster, raids, sign-ups, attendance and loot.",
+  "mcpServers": {
+    "guildos": {
+      "httpUrl": "https://guildos.me/api/v1/mcp"
+    }
+  },
+  "contextFileName": "GEMINI.md"
+}

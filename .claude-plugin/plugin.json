@@ -1,0 +1,20 @@
+{
+  "name": "guildos",
+  "version": "1.0.0",
+  "description": "Connect your AI assistant to your World of Warcraft guild on GuildOS: roster, raids, sign-ups, attendance and loot.",
+  "author": {
+    "name": "GuildOS",
+    "url": "https://guildos.me"
+  },
+  "homepage": "https://guildos.me/connect-ai",
+  "repository": "https://github.com/danielcosta42/guildos-ai",
+  "keywords": [
+    "guildos",
+    "world-of-warcraft",
+    "wow",
+    "guild",
+    "raid",
+    "mcp"
+  ],
+  "privacyPolicyUrl": "https://guildos.me/privacy"
+}
